@@ -1,4 +1,7 @@
 -- Chạy sau schema.sql. Dữ liệu hoàn toàn giả lập, không chứa tài liệu thật.
+insert into public.doc_types(name) values ('Sổ tay'),('Tham khảo'),('Danh mục'),('Hướng dẫn') on conflict (name) do nothing;
+
+-- Chạy sau schema.sql. Dữ liệu hoàn toàn giả lập, không chứa tài liệu thật.
 with c as (
   insert into public.cabinets(code,name,room,shelf_count)
   values ('DEMO-A01','Tủ mẫu A01','Phòng mô phỏng',4)
@@ -16,6 +19,8 @@ with c as (
   on conflict (code) do nothing
   returning id,code
 )
+update public.books b set doc_type_id=d.id from public.doc_types d where b.category=d.name and b.code like 'DEMO-%';
+
 insert into public.locations(book_id,cabinet_id,shelf_no,level_no,position_no)
 select b.id,c.id,
   case b.code when 'DEMO-001' then 1 when 'DEMO-002' then 1 when 'DEMO-003' then 2 else 2 end,

@@ -15,12 +15,20 @@ create table if not exists public.cabinets (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.doc_types (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  description text,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.books (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
   title text not null,
   author text,
   category text,
+  doc_type_id uuid references public.doc_types(id) on delete set null,
   status text not null default 'Đang lưu trữ',
   cabinet_id uuid not null references public.cabinets(id) on delete restrict,
   created_at timestamptz not null default now(),
@@ -41,6 +49,7 @@ create table if not exists public.cabinet_tokens (
   id uuid primary key default gen_random_uuid(),
   cabinet_id uuid not null references public.cabinets(id) on delete cascade,
   token_hash text not null unique,
+  token_value text, -- Chỉ service role đọc; dùng để hiển thị QR hiện tại trong khu vực admin.
   status text not null default 'active' check (status in ('active','revoked')),
   created_by uuid references auth.users(id),
   created_at timestamptz not null default now(),
@@ -48,12 +57,14 @@ create table if not exists public.cabinet_tokens (
 );
 create index if not exists idx_books_cabinet on public.books(cabinet_id);
 create index if not exists idx_locations_cabinet on public.locations(cabinet_id);
+create unique index if not exists uq_locations_physical_slot on public.locations(cabinet_id,shelf_no,level_no,position_no);
 create index if not exists idx_tokens_hash_status on public.cabinet_tokens(token_hash,status);
 
 -- Tất cả bảng bật RLS. Browser không được đọc trực tiếp dữ liệu.
 alter table public.admin_users enable row level security;
 alter table public.cabinets enable row level security;
 alter table public.books enable row level security;
+alter table public.doc_types enable row level security;
 alter table public.locations enable row level security;
 alter table public.cabinet_tokens enable row level security;
 
@@ -98,5 +109,5 @@ revoke all on function public.public_catalog(text) from public, anon, authentica
 grant execute on function public.public_catalog(text) to service_role;
 
 -- Không cấp quyền truy cập bảng cho anon/authenticated.
-revoke all on public.admin_users, public.cabinets, public.books, public.locations, public.cabinet_tokens from anon, authenticated;
-grant all on public.admin_users, public.cabinets, public.books, public.locations, public.cabinet_tokens to service_role;
+revoke all on public.admin_users, public.cabinets, public.books, public.doc_types, public.locations, public.cabinet_tokens from anon, authenticated;
+grant all on public.admin_users, public.cabinets, public.books, public.doc_types, public.locations, public.cabinet_tokens to service_role;

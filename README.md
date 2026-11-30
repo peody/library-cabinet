@@ -74,8 +74,28 @@ Chạy `supabase/sample-data.sql` sau khi chạy schema. Dữ liệu mẫu tạo
 ## 7. Ghi chú kỹ thuật và vận hành
 - Supabase RLS bật trên các bảng. Frontend chỉ dùng anon key để đăng nhập; mọi truy vấn dữ liệu đi qua Pages Functions.
 - Pages Functions dùng service role ở server-side, tự xác thực JWT và kiểm tra `admin_users` trước thao tác quản trị.
-- QR token có entropy 256-bit; database chỉ lưu SHA-256 hash.
+- QR token có entropy 256-bit; database lưu hash để xác thực QR và token hiện tại để admin có thể hiển thị lại QR. Token chỉ được đọc qua Pages Function đã xác thực admin.
 - Không có API công khai liệt kê toàn bộ tủ hoặc toàn bộ danh mục.
 - Nên bật MFA cho tài khoản quản trị nếu phù hợp, dùng mật khẩu riêng mạnh, thu hồi QR khi nghi bị lộ và định kỳ xuất bản sao lưu.
 - Free tier có giới hạn và điều khoản thay đổi. Supabase Free có thể tạm dừng project ít hoạt động; không có SLA/backup tự động tương đương gói trả phí. Kiểm tra trang pricing chính thức trước khi vận hành lâu dài.
 - Với dữ liệu cần bảo mật thực sự, triển khai trong môi trường được phê duyệt thay vì dịch vụ cloud miễn phí công cộng.
+
+
+## Nâng cấp từ MVP v1 lên v2
+
+Bản v2 bổ sung: sửa/xóa tủ (không cho xóa tủ còn tài liệu), xem QR hiện tại cạnh nút cấp lại QR, quản lý danh mục loại tài liệu, chọn loại bằng dropdown, cảnh báo và chặn trùng vị trí, sơ đồ ngăn/tầng/vị trí ở trang quét QR và trang quản trị.
+
+**Nếu website v1 đã chạy và bạn đã có dữ liệu:**
+1. Mở Supabase → SQL Editor.
+2. Chạy toàn bộ `supabase/migration-v2.sql` đúng một lần. Nếu migration báo có vị trí trùng, xem các nhóm trùng bằng truy vấn:
+   ```sql
+   select cabinet_id,shelf_no,level_no,position_no,count(*)
+   from public.locations group by cabinet_id,shelf_no,level_no,position_no having count(*)>1;
+   ```
+   Chỉnh vị trí các tài liệu trùng trong hệ thống trước, sau đó chạy lại migration.
+3. QR cũ chỉ lưu mã băm nên không thể khôi phục nguyên mã QR. Sau khi cập nhật website, bấm **Cấp lại QR** một lần cho từng tủ cũ; mã mới sẽ được lưu để từ đó có thể bấm **Xem QR hiện tại**. QR cũ bị vô hiệu hóa.
+4. Cập nhật source code trên GitHub, để Cloudflare Pages tự build/deploy. Build command `npm run build`, output directory `dist`, deploy command để trống. Thư mục `functions/` ở root cần được giữ nguyên để Pages Functions hoạt động.
+
+**Nếu cài mới:** chạy `supabase/schema.sql`, sau đó `supabase/sample-data.sql`; không cần chạy migration-v2.sql.
+
+Lưu ý: `cabinet_tokens.token_value` chứa token QR hiện tại để admin có thể hiển thị lại QR. Cột này chỉ được truy cập từ Pages Functions bằng service-role key; không cấp quyền cho anon/authenticated. Không đưa service-role key lên frontend hoặc GitHub.
