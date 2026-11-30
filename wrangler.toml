@@ -1,0 +1,7 @@
+name = "library-cabinet"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "./dist"
+
+# Production secrets được cấu hình trong Cloudflare Dashboard:
+# SUPABASE_URL
+# SUPABASE_SERVICE_ROLE_KEY
