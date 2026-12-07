@@ -12,3 +12,8 @@ playwright-report
 supabase/import-so-hoa-tu-sach.sql
 02-nhap-danh-muc-sach.sql
 DOI-CHIEU-DU-LIEU.md
+supabase/sync-official-inventory.sql
+03-dong-bo-du-lieu-chinh-thuc.sql
+DOI-CHIEU-VI-TRI.md
+official-inventory.json
+official-inventory-audit.json

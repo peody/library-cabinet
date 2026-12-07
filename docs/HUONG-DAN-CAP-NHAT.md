@@ -1,91 +1,85 @@
-# Cập nhật website đang chạy lên v3
+# Cập nhật dữ liệu và vị trí chính thức — v3.1
 
-Dành cho website Cloudflare Pages + Supabase đã hoạt động ở v1 hoặc v2. Không tạo lại dự án, repository hoặc tài khoản admin.
+Dành cho website đã chạy thành công file 01 nâng cấp v3 và file 02 nhập dữ liệu trước đó. Bản này sử dụng workbook **Số hoá tủ sách(1).xlsx** làm danh mục chính thức.
 
-## 1. Chuẩn bị
+## Kết quả sau đồng bộ
 
-Giải nén gói v3 vào một thư mục riêng. Gói có thư mục **website/** chứa mã nguồn và hai file SQL được đánh số **01**, **02** ở ngoài. Trong GitHub Desktop, chọn đúng repository đang kết nối với Pages, rồi dùng **Repository → Show in Explorer** để mở đúng thư mục chứa package.json. Giữ bản sao source hiện tại và xuất danh mục để đối chiếu. CSV không thay thế bản sao toàn bộ database nếu bạn đã có quy trình backup riêng.
+| Tủ | Mã | Dòng tài liệu | Số bản |
+| --- | --- | ---: | ---: |
+| Tủ 1 | T01 | 152 | 176 |
+| Tủ 2 | T02 | 131 | 149 |
+| Tủ 3 | T03 | 35 | 40 |
+| **Tổng** | | **318** | **365** |
 
-Nếu còn thay đổi chưa commit, lưu riêng hoặc commit trước khi chép bản cập nhật.
+Mỗi dòng đã có tủ/tầng theo file; không cần xếp lại bằng tay. Cột Ngăn n được hiển thị thành Tầng n và giữ nguyên số. Ba tủ dùng sơ đồ 4 tầng theo ảnh đã cung cấp; Tủ 3 chưa có bản ghi ở tầng 1 và 4 trong file. Sơ đồ vẫn dùng quy ước tầng 1 ở trên cùng.
 
-## 2. Nâng cấp database
+## 1. Giải nén gói cập nhật
 
-1. Mở **01-nang-cap-v3.sql** trong gói tải về bằng Notepad hoặc VS Code. File này có nội dung giống `website/supabase/migration-v3.sql`; chỉ cần chạy một trong hai bản.
-2. Sao chép toàn bộ nội dung.
-3. Mở đúng dự án Supabase đang dùng → **SQL Editor → New query**.
-4. Dán nội dung và bấm **Run**.
-5. Chỉ chuyển bước khi không có lỗi.
+Mở gói v3.1. Bạn sẽ thấy thư mục **website/**, file **03-dong-bo-du-lieu-chinh-thuc.sql** và các tài liệu hướng dẫn. Mã nguồn để đưa lên GitHub nằm bên trong website; SQL có danh sách sách thật nằm bên ngoài.
 
-Migration giữ sách và QR, bổ sung dữ liệu số lượng/năm/nhóm nguồn, cho phép chưa xếp tủ và bỏ ràng buộc một sách trên một ô. Vị trí cũ giữ phần tầng đã ghi. Script có thể chạy lại, không tự xóa sách hoặc reset QR.
+## 2. Chạy SQL đồng bộ
 
-**Không chạy lại schema.sql, sample-data.sql hoặc migration-v2.sql trong quy trình nâng cấp này.**
+1. Nhấp phải file 03 → Open with → Notepad.
+2. Bấm vào nội dung, nhấn Ctrl+A rồi Ctrl+C để sao chép toàn bộ.
+3. Mở đúng dự án Supabase đang dùng → SQL Editor → New query.
+4. Dán bằng Ctrl+V; nhấn Ctrl+End để bỏ vùng đang chọn.
+5. Bấm Run và chờ hoàn tất.
+6. Kiểm tra báo cáo cuối: đúng 3 tủ, 318 dòng tài liệu, 365 bản; không còn dòng chờ xếp hoặc bản ghi ngoài danh sách.
 
-## 3. Nhập toàn bộ danh sách Excel
+**Đây là đồng bộ thay thế danh mục hiện tại theo file chính thức.** Script loại bỏ các sách, tủ và loại tài liệu ngoài danh sách, bao gồm dữ liệu demo hoặc dòng tự nhập không có trong file. Script chụp bản sao các bảng danh mục trước khi thay đổi; bản sao nằm trong schema riêng, không xuất hiện ở website hay API.
 
-1. Mở **02-nhap-danh-muc-sach.sql** ở ngoài thư mục website.
-2. Dán toàn bộ nội dung vào một **New query** khác.
-3. Bấm **Run** và đối chiếu kết quả: **121 bản ghi**, **138 bản đã biết số lượng**, **3 dòng chưa ghi số lượng**.
+Chạy lại không nhân đôi dữ liệu nhưng sẽ áp dụng lại tên, loại, số lượng, năm và vị trí từ file này, đồng thời loại các dòng thêm ngoài danh sách. Sau này chỉ chạy lại khi muốn đưa danh mục về đúng bản Excel này. Tình trạng của bản ghi khớp được giữ vì file không có cột tình trạng.
 
-Mã tài liệu bắt đầu bằng SHTS-. Ba nhóm nguồn CPD-CKB, Dân tộc và Tôn giáo có lần lượt 11, 79 và 31 dòng. Bốn dòng chỉ có STT không được nhập thành sách. Tác giả ghi x hiển thị là chưa cập nhật; dữ liệu gốc vẫn được giữ.
+Bạn đã chạy migration v3 nên dùng file 03 mới. File 02 cũ là danh sách trước khi có vị trí chính thức, không dùng để nhập thêm sau bản cập nhật này.
 
-Tất cả tài liệu mới chưa có tủ/tầng, theo lựa chọn **Chờ xếp vị trí**. Chúng xuất hiện trong admin, chưa xuất hiện khi quét QR của một tủ cho đến khi bạn gán vị trí.
+Nếu query báo ERROR, dừng ở thông báo đó và gửi nội dung lỗi. Phần thay đổi chính được thực hiện trong một giao dịch để lỗi không để lại danh mục đang sửa dở.
 
-Chạy lại script không tạo bản sao hoặc ghi đè các dòng đã nhập. Vị trí và thông tin đã sửa sau lần nhập đầu được giữ. Nếu mã dành cho lô nhập đã thuộc sách khác, script báo lỗi để kiểm tra.
+## 3. Cập nhật mã nguồn
 
-## 4. Cập nhật source trên GitHub
+1. Mở GitHub Desktop → chọn repository library-cabinet → Repository → Show in Explorer. Đây là thư mục đích.
+2. Mở thư mục website trong gói v3.1 bằng một cửa sổ khác.
+3. Trong website, chọn tất cả nội dung bằng Ctrl+A rồi Ctrl+C.
+4. Quay về thư mục đích, Ctrl+V; chọn Replace the files in the destination nếu Windows hỏi ghi đè.
+5. package.json, src, functions và public phải cùng nằm ngay ở gốc repository.
 
-1. Mở thư mục **website/** trong gói v3, chọn các file/thư mục bên trong nơi có package.json.
-2. Chép vào đúng thư mục repository đã mở từ GitHub Desktop và ghi đè file tương ứng.
-3. Không chép thêm một tầng thư mục library-cabinet-v3 hoặc website vào repository: package.json phải vẫn ở gốc. File 02 chứa danh sách sách thật và file đối chiếu dữ liệu để bên ngoài repository, chỉ dùng cho Supabase và đối chiếu.
-4. Giữ nguyên .git và các file .env/.dev.vars riêng của bạn.
-5. Trong GitHub Desktop, kiểm tra Changes → nhập Summary `Upgrade catalog to v3 - cabinet and floor` → **Commit to main** → **Push origin**.
+### Xóa các file cũ đã được thay thế
 
-Cloudflare Pages tự build khi nhánh production nhận commit nếu đã bật tự động triển khai. Giữ đúng dự án Pages đang có địa chỉ pages.dev.
+Việc chép đè không tự xóa file cũ vắng mặt trong gói mới. Trong **thư mục repository**, xóa các mục sau nếu còn:
 
-| Mục | Giá trị |
-| --- | --- |
-| Build command | npm run build |
-| Build output | dist |
-| Root directory | Thư mục chứa package.json |
-| Node.js | 22 trở lên |
+- `supabase/sample-data.sql` — script tạo dữ liệu mẫu của các bản trước.
+- `supabase/import-so-hoa-tu-sach.sql` — script nhập danh sách trước khi có vị trí chính thức, nếu từng chép vào repo.
+- `supabase/migration-v2.sql` — migration cũ, không dùng ở quy trình v3.1.
+- `docs/ket-qua/` — các báo cáo máy kiểm tra v3 cũ; bản bàn giao có báo cáo mới thay thế.
+- `docs/DOI-CHIEU-DU-LIEU.md` — đối chiếu lô cũ, nếu còn trong repo.
 
-Không tạo Worker mới hoặc thêm npx wrangler deploy. Giữ các biến Supabase đang hoạt động.
+Giữ file SQL số 03 và tài liệu đối chiếu bên ngoài repository. Các file cấu hình riêng đang hoạt động được giữ trong thư mục dự án.
 
-## 5. Gán tủ và tầng
+## 4. Commit và triển khai
 
-1. Mở /admin, đăng nhập tài khoản cũ.
-2. Trong mục tủ, kiểm tra tên tủ và số tầng thực tế.
-3. Trong danh mục tài liệu, lọc **Chờ xếp vị trí**, lọc nhóm nguồn nếu cần.
-4. Đánh dấu những sách bạn đã kiểm tra nằm cùng một tủ/tầng.
-5. Bấm **Gán tủ / tầng**, chọn tủ và tầng, rồi bấm **Xác nhận xếp vị trí**.
-6. Với một sách, dùng nút Sửa để chọn tủ và tầng trong biểu mẫu.
+1. Quay lại GitHub Desktop → Changes. Các file vừa xóa phải hiện là deleted, các file giao diện hiện modified/added.
+2. Nhập Summary: `Use official cabinet inventory v3.1`.
+3. Bấm Commit to main → Push origin.
+4. Mở Cloudflare → Workers & Pages → dự án Pages đang dùng → Deployments.
+5. Chờ đúng commit vừa gửi báo thành công.
+6. Mở website/admin và nhấn Ctrl+F5 để tải bản mới.
 
-Sơ đồ đặt **Tầng 1 trên cùng**, tăng xuống dưới. Gáy sách trong hình là minh họa cho tầng, không phải vị trí đánh số. Nhiều tài liệu trên cùng tầng được lưu bình thường.
+Build vẫn là npm run build, output dist. Giữ các biến Supabase đang dùng; không cần tạo lại tài khoản admin, project hay kết nối GitHub.
 
-Một dòng có số lượng lớn hơn 1 đại diện các bản cùng nằm tại một tủ/tầng; nếu chia ra nhiều tầng, hãy tách dòng bằng các mã khác nhau và điều chỉnh số lượng.
+## 5. Kiểm tra dữ liệu chính thức và QR
 
-## 6. Dùng lại QR hiện tại
+1. Vào Tài liệu: Tổng tài liệu 318, Chờ xếp vị trí 0, Tủ đang quản lý 3, Bản đã ghi số lượng 365.
+2. Vào Tủ sách & QR: có T01 — Tủ 1, T02 — Tủ 2, T03 — Tủ 3.
+3. Chọn Xem QR hiện tại → Mở trang tra cứu ở từng tủ.
+4. Đối chiếu số tài liệu mỗi tủ: 152, 131, 35.
+5. Chọn một tầng và một tài liệu để kiểm tra đúng số tầng.
+6. Chọn Tải PNG hoặc In QR để lấy mã dán cho đúng tủ.
 
-QR đã dán vẫn truy cập được sau nâng cấp nếu còn hoạt động. Xem QR chỉ mở lại mã.
+Tủ đã có đúng mã T01/T02/T03 được giữ ID và QR đang hoạt động. Tủ ngoài ba mã này bị loại khỏi danh mục; QR của các tủ đó không còn truy cập được. Tủ chính thức mới được tạo QR ngẫu nhiên ngay trong database. Nếu một tủ cũ chỉ lưu hash mà chưa lưu link, chức năng khôi phục bằng đường dẫn QR đang hoạt động vẫn dùng được.
 
-Nếu QR cũ chưa có link để hiển thị: quét tờ QR, sao chép URL và dùng chức năng khôi phục trong admin của đúng tủ. Server kiểm tra link khớp token hoạt động trước khi lưu; không cần in lại.
+## 6. Phục hồi nếu cần
 
-Chỉ bấm **Cấp lại QR** khi muốn đổi mã. Khi đó mã trước mất hiệu lực và cần thay tờ in.
+Thư mục khoi-phuc trong gói có SQL xem các bản sao và script phục hồi có chặn chạy khi chưa chọn UUID bản sao. Chỉ dùng phần này khi cần hoàn tác toàn bộ danh mục; hướng dẫn trong chính các file. Không dùng phục hồi trong quy trình cập nhật bình thường.
 
-## 7. Kiểm tra sau cập nhật
+## Giới hạn dữ liệu nguồn
 
-| Kiểm tra | Kết quả mong đợi |
-| --- | --- |
-| Lọc ba nhóm nguồn | Có 11 / 79 / 31 dòng từ Excel |
-| Xếp ba sách cùng một tầng | Thành công, không báo trùng ô |
-| Quét QR của tủ vừa xếp | Chỉ thấy sách thuộc tủ đó |
-| Tìm không dấu | Khớp tên có dấu tương ứng |
-| Bấm một tầng | Danh mục lọc đúng tầng |
-| Chọn một tài liệu | Đánh dấu tầng trên sơ đồ |
-| Sửa dòng chưa có số lượng | Vẫn trống nếu chưa điền |
-| Chạy lại SQL nhập | Không tăng 121 dòng, không mất vị trí đã gán |
-| Giảm tầng của tủ xuống dưới tầng có sách | Bị từ chối, cần chuyển sách trước |
-
-## Khi gặp lỗi
-
-Gửi thông báo lỗi và bước đang làm. Với SQL, gửi dòng ERROR và tên script; với Cloudflare, gửi đoạn lỗi build. Không gửi mật khẩu/khóa server. Xem KET-QUA-KIEM-TRA.md để phân biệt kiểm tra trong môi trường phát triển và kiểm tra trên tài khoản thật.
+File có 78 nhãn phân loại, giữ theo cách ghi nguồn; 3 dòng thiếu loại và 5 dòng thiếu năm vẫn được giữ trống. Ô tác giả x/X được coi là chưa ghi tên, còn nguyên giá trị gốc để đối chiếu. Những dòng trùng tên vẫn được giữ vì là các dòng độc lập của danh mục chính thức.
