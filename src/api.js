@@ -19,5 +19,7 @@ async function request(path, options = {}) {
 }
 export const api = {
   catalog: (token, signal) => request(`/api/catalog?token=${encodeURIComponent(token)}`, { signal }),
+  library: (token, signal) => request(`/api/library?token=${encodeURIComponent(token)}`, { signal }),
+  libraryCatalog: (token, cabinetId, signal) => request(`/api/library?token=${encodeURIComponent(token)}&cabinet=${encodeURIComponent(cabinetId)}`, { signal }),
   admin: (action, payload = {}) => request("/api/admin", { method: "POST", admin: true, body: { action, ...payload } })
 };

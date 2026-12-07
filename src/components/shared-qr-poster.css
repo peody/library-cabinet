@@ -1,0 +1,21 @@
+.shared-qr-panel{width:100%;min-width:0;text-align:left}
+.shared-qr-preview{padding:20px;background:repeating-linear-gradient(135deg,#e9eade 0,#e9eade 1px,#eff0e6 1px,#eff0e6 12px);border:1px solid #dce1d1;border-radius:12px;overflow:hidden}
+.shared-qr-art{display:block;width:100%;height:auto;max-width:504px;margin-inline:auto;box-shadow:0 11px 28px -13px #1a382a55;border-radius:3px}
+.shared-qr-tools{padding-top:22px}
+.shared-qr-print-note strong{display:block;font:400 25px/1.3 Georgia,"Times New Roman",serif;letter-spacing:-.4px;color:#294d38}
+.shared-qr-print-note p{color:#859379;font-size:12px;line-height:1.7;margin:8px 0 18px}
+.shared-qr-downloads{display:flex;flex-wrap:wrap;gap:9px}
+.shared-qr-downloads .button{flex:1;min-width:125px;font-size:11px}
+.shared-qr-export-note{font-size:10px;line-height:1.8;color:#92a080;margin:13px 0 21px}
+.shared-qr-link-actions{display:flex;flex-wrap:wrap;gap:14px 25px;justify-content:space-between;padding-top:16px;border-top:1px solid #e2e7d7}
+.shared-qr-link-actions .text-link,.shared-qr-link-actions .text-button{font-size:11px}
+.shared-qr-print-only{display:none}
+@media(max-width:700px){.shared-qr-preview{padding:11px}.shared-qr-tools{padding-top:18px}.shared-qr-print-note strong{font-size:22px}.shared-qr-print-note p{font-size:11px}.shared-qr-downloads{gap:7px}.shared-qr-downloads .button{min-width:110px;font-size:10px}.shared-qr-link-actions{gap:13px;flex-direction:column}.shared-qr-export-note{font-size:9px}}
+@page shared-qr-poster{size:A4 portrait;margin:0}
+@media print{
+  body.printing-shared-qr{margin:0!important;padding:0!important;background:white!important;overflow:visible!important;width:210mm!important}
+  body.printing-shared-qr>*:not(.shared-qr-print-only){display:none!important}
+  body.printing-shared-qr .shared-qr-print-only,body.printing-shared-qr .shared-qr-print-only *{visibility:visible!important;print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}
+  body.printing-shared-qr .shared-qr-print-only{display:block!important;position:static!important;page:shared-qr-poster;width:210mm!important;height:297mm!important;margin:0!important;padding:0!important;line-height:0!important;break-inside:avoid;break-after:avoid;overflow:hidden!important}
+  body.printing-shared-qr .shared-qr-print-only>.shared-qr-art{display:block!important;position:static!important;width:210mm!important;height:297mm!important;max-width:none!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+}

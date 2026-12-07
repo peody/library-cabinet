@@ -1,4 +1,4 @@
-import { json, sbAll, rpc, adminUser, randomToken, sha256, ApiError, requireUuid, requireObject, boundedText, integer, readBody, errorResponse } from "../_lib.js";
+import { json, sbAll, rpc, adminUser, randomToken, sha256, ApiError, requireUuid, requireObject, boundedText, integer, readBody, errorResponse, libraryMigrationError } from "../_lib.js";
 const BOOK_FIELDS = "id,code,title,author,category,doc_type_id,status,cabinet_id,quantity,publication_year,source_group,source_key,source_row,created_at,updated_at,locations(cabinet_id,level_no),cabinets(code,name),doc_types(name)";
 const optionalUuid = (value, label) => value == null || value === "" ? null : requireUuid(value, label);
 export function flattenBook(book) {
@@ -11,15 +11,16 @@ export function flattenBook(book) {
 }
 async function allBooks(env) { return (await sbAll(env, `books?select=${BOOK_FIELDS}&order=code.asc,id.asc`)).map(flattenBook); }
 async function listAll(env) {
-  const [cabinets, books, docTypes, tokens] = await Promise.all([
+  const [cabinets, books, docTypes, tokens, libraryTokens] = await Promise.all([
     sbAll(env, "cabinets?select=id,code,name,room,floor_count,created_at&order=code.asc,id.asc"), allBooks(env),
     sbAll(env, "doc_types?select=id,name,description&order=name.asc,id.asc"),
     sbAll(env, "cabinet_tokens?select=cabinet_id,token_value,created_at&status=eq.active&order=created_at.desc,id.desc"),
+    sbAll(env, "library_qr_tokens?select=token_value,created_at&status=eq.active&order=created_at.desc,id.desc").catch(error => { throw libraryMigrationError(error); }),
   ]);
   return { cabinets: cabinets.map(cabinet => {
     const active = tokens.filter(token => token.cabinet_id === cabinet.id);
     return { ...cabinet, qr_token: active.find(token => token.token_value)?.token_value || null, has_active_qr: active.length > 0 };
-  }), books, docTypes };
+  }), books, docTypes, libraryQr: { token: libraryTokens[0]?.token_value || null, has_active_qr: libraryTokens.length > 0, created_at: libraryTokens[0]?.created_at || null } };
 }
 function bookInput(input, updating) {
   const book = requireObject(input), cabinetId = optionalUuid(book.cabinet_id, "Tủ");
@@ -49,6 +50,15 @@ export async function onRequestPost({ request, env }) {
     const body = await readBody(request), origin = new URL(request.url).origin;
     switch (body.action) {
       case "list": return json(await listAll(env));
+      case "ensure_library_qr":
+      case "rotate_library_qr": {
+        const token = randomToken();
+        const result = await rpc(env, body.action === "ensure_library_qr" ? "library_qr_ensure" : "library_qr_rotate", {
+          p_token: token, p_token_hash: await sha256(token), p_actor: user.id,
+        }).catch(error => { throw libraryMigrationError(error); });
+        if (!result || !/^[a-f0-9]{64}$/.test(result.token || "")) throw new ApiError("Máy chủ chưa trả về mã QR chung hợp lệ. Hãy thử lại.", 503, "DATABASE_RESPONSE");
+        return json({ token: result.token, url: `${origin}/library/${result.token}` });
+      }
       case "create_book":
       case "update_book": return json({ book: await rpc(env, "book_save", { p_book: bookInput(body.book, body.action === "update_book") }) });
       case "delete_book": return json(await rpc(env, "book_delete", { p_id: requireUuid(body.id ?? body.book?.id) }));

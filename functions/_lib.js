@@ -104,6 +104,11 @@ export async function readBody(request) {
 export function errorResponse(error) {
   return error instanceof ApiError ? json({ error: error.message, code: error.code }, error.status) : json({ error: "Có lỗi khi xử lý yêu cầu. Hãy thử lại.", code: "INTERNAL_ERROR" }, 500);
 }
+export function libraryMigrationError(error) {
+  return error instanceof ApiError && error.code === "MIGRATION_REQUIRED"
+    ? new ApiError("Cơ sở dữ liệu chưa có QR chung. Quản trị viên cần chạy tệp 04-qr-chung-ba-tu.sql trong Supabase SQL Editor rồi thử lại.", 503, "MIGRATION_REQUIRED")
+    : error;
+}
 export async function sha256(value) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");

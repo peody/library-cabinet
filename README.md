@@ -1,63 +1,76 @@
-# Tủ sách — phiên bản 3.1
+# Tủ sách · Phiên bản 3.2
 
-Tra cứu tài liệu bằng QR riêng của từng tủ; quản trị bằng Supabase Auth. Vị trí gồm **Tủ → Tầng**. Danh mục và mọi số liệu trên sơ đồ được đọc từ database.
+**Một QR chung → chọn tủ → tìm tài liệu → xem tầng.** Người tra cứu không cần đăng nhập; quản trị viên dùng Supabase Auth.
 
-## Cập nhật từ v3 đang chạy
+## Cập nhật website đang chạy
 
-Đọc `docs/HUONG-DAN-CAP-NHAT.md`. Gói cập nhật có thư mục `website/` để chép vào repository và file **03-dong-bo-du-lieu-chinh-thuc.sql** ở ngoài thư mục website để chạy trong Supabase SQL Editor.
+Đọc `docs/HUONG-DAN-CAP-NHAT.md`. Chạy SQL QR chung trong Supabase, chép source vào repository hiện tại, commit và push để Cloudflare Pages triển khai.
 
-File chính thức có 318 dòng tài liệu, 365 bản, ba tủ. Script đồng bộ toàn bộ danh mục theo file này, gán tủ/tầng, loại bỏ bản ghi ngoài danh sách và tạo bản sao trước khi thay đổi. Chạy lại sẽ áp dụng lại dữ liệu và vị trí trong file chính thức, không cộng thêm một lô vào danh mục cũ.
+- Migration: `supabase/shared-library-qr.sql`, cũng gửi riêng với tên `04-qr-chung-ba-tu.sql`.
+- Mở `/admin` → **QR chung** → **Tạo QR chung** sau khi triển khai. Những lần mở sau dùng lại mã đã tạo.
+- QR chung mở danh sách tất cả tủ đang quản lý. Số tủ, số tài liệu, số bản và sơ đồ tầng đều lấy từ database.
+- Thêm sách, chuyển tầng hay đổi tên tủ không làm đổi mã QR. Chỉ thao tác cấp lại QR chung mới làm mã chung trước đó hết hiệu lực.
+- QR riêng của từng tủ vẫn được hỗ trợ để bản in cũ tiếp tục dùng được.
 
-File SQL chứa danh mục thật chỉ dùng ở Supabase; giữ bên ngoài repository GitHub. Mã nguồn không nhúng tên sách, số liệu từng tủ, ảnh tủ hoặc đường dẫn QR.
+SQL 04 chỉ bổ sung QR chung, không nhập lại hoặc thay đổi danh mục. SQL đồng bộ dữ liệu chính thức được gửi riêng, nằm ngoài thư mục website; chỉ dùng nếu chưa nhập file vị trí chính thức trước đó.
 
 ## Chức năng
 
-- Quét QR để tra cứu không cần đăng nhập.
-- Tìm tiếng Việt có hoặc không dấu; lọc loại, nhóm sách và tầng.
-- Sơ đồ từng tầng hiển thị số dòng tài liệu và tổng số bản theo dữ liệu được tải về.
-- Chọn một tài liệu để xem tủ/tầng trên sơ đồ.
-- Quản trị tài liệu, tủ và loại tài liệu; chọn loại từ danh mục.
-- Gán tủ/tầng cho một hoặc nhiều tài liệu.
-- Xem, tải PNG, in, khôi phục đường dẫn QR hiện tại và cấp lại QR.
-- Không lưu file sách, ảnh trang sách hoặc nội dung tài liệu.
+- Chọn tủ từ QR chung; tra cứu không cần tài khoản.
+- Tìm tên, tác giả và mã có hoặc không dấu; lọc loại, nhóm và tầng.
+- Sơ đồ từng tầng hiển thị số tài liệu và số bản; chọn tài liệu để xem nơi lưu.
+- Quản trị tài liệu, tủ, loại tài liệu; gán tủ/tầng riêng lẻ hoặc hàng loạt.
+- Bảng QR thiết kế riêng: xuất SVG, PNG, in A4 hoặc lưu PDF từ hộp thoại in.
+- Xem lại, sao chép và cấp lại QR chung; quản lý QR riêng từng tủ.
+- Chỉ lưu danh mục và nơi lưu trữ, không lưu nội dung hay bản chụp tài liệu.
+
+## Cấu trúc
+
+React/Vite ở `src/`; Cloudflare Pages Functions ở `functions/`; PostgreSQL ở Supabase.
+
+QR chung dùng đường dẫn `/library/<token>`. Chọn tủ mở `/library/<token>/c/<UUID-tủ>`. API kiểm tra QR chung còn hiệu lực trước khi trả dữ liệu. Màn hình chọn tủ chỉ nhận thông tin tủ và số lượng; danh sách tài liệu được tải khi chọn tủ.
+
+API quản trị xác thực phiên Supabase và kiểm tra `admin_users`. Các bảng dữ liệu và RPC không cấp quyền trực tiếp cho khách hoặc tài khoản đăng nhập. Pages Functions gọi database bằng khóa server. Bảng QR chung có RLS và chỉ một mã hoạt động; thao tác tạo/cấp lại thực hiện nguyên tử trong database.
+
+Không đưa file Excel, danh sách sách thật hoặc QR đã tạo vào repository. Mã nguồn không nhúng danh mục hoặc token; các file này được cung cấp ngoài thư mục website.
 
 ## Chạy và build
 
-Node.js 22 trở lên. Dùng các phiên bản đã ghim trong package-lock.json.
+Node.js 22 trở lên; các phiên bản được ghim trong `package-lock.json`.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Vite chạy giao diện. Để thử cả API local, cấu hình biến server trong `.dev.vars`, build rồi chạy `npx wrangler pages dev dist`. Trên Cloudflare Pages: build `npm run build`, output `dist`; thư mục `functions/` ở gốc repository.
+Vite chạy giao diện. Để thử cả API local, đặt biến server trong `.dev.vars`, chạy `npm run build`, rồi `npx wrangler pages dev dist`. Khi lấy QR để in thực tế, mở trang quản trị trên domain production đã triển khai.
+
+Cloudflare Pages: build `npm run build`, output `dist`; `functions/` ở gốc repository. Git integration tự triển khai khi push vào nhánh production đang cấu hình.
 
 ## Biến môi trường
 
-| Tên | Công dụng |
+| Biến | Công dụng |
 | --- | --- |
-| VITE_SUPABASE_URL | Project URL Supabase, đọc lúc build |
-| VITE_SUPABASE_ANON_KEY | Publishable key hoặc legacy anon key |
-| SUPABASE_URL | Project URL cho Pages Functions |
-| SUPABASE_SERVICE_ROLE_KEY | Secret key hoặc legacy service_role, chỉ dùng ở server |
+| `VITE_SUPABASE_URL` | Project URL cho giao diện, đọc lúc build |
+| `VITE_SUPABASE_ANON_KEY` | Publishable key hoặc legacy anon key |
+| `SUPABASE_URL` | Project URL cho Pages Functions |
+| `SUPABASE_SERVICE_ROLE_KEY` | Secret key hoặc legacy service_role, chỉ đặt ở server |
 
-Project URL có dạng `https://<project-ref>.supabase.co`. Các biến VITE_* được nhúng vào giao diện; chỉ dùng URL và khóa công khai. Khóa server chỉ đặt ở Cloudflare Pages Functions hoặc file cấu hình local không được commit.
+Bản 3.2 dùng lại bốn biến hiện tại. Biến bắt đầu bằng `VITE_` được nhúng vào giao diện; chỉ dùng URL và khóa công khai ở đây.
 
-## Quy tắc dữ liệu
+## Danh mục và vị trí
 
-Một dòng danh mục có thể đại diện nhiều bản có cùng thông tin và cùng tủ/tầng. Khi phân các bản sang nhiều tầng, tách thành các mã tài liệu khác nhau và chia số lượng tương ứng. Nhiều tài liệu có thể cùng một tầng. Mã tài liệu duy nhất, tên tài liệu có thể trùng.
+Vị trí gồm tủ và tầng. Nhiều tài liệu có thể cùng tầng. Một dòng có thể đại diện nhiều bản cùng thông tin và nơi lưu. Khi chia các bản sang nhiều tầng, tách mã tài liệu và chia số lượng tương ứng. Tầng 1 hiển thị trên cùng. Tầng chưa có bản ghi được ghi là chưa ghi nhận tài liệu.
 
-File chính thức dùng nhãn Ngăn n; hệ thống giữ nguyên số n và hiển thị Tầng n. Sơ đồ hiện tầng 1 ở trên cùng. Tầng chưa có bản ghi được ghi rõ là chưa ghi nhận tài liệu trong danh mục.
-
-Các cột shelf_no/position_no cũ còn trong database để tương thích lịch sử; giao diện và API chỉ dùng level_no. Thông tin nguồn gốc ở source_payload không được đưa vào API tra cứu.
+Các cột lịch sử `shelf_no`/`position_no` còn trong database để tương thích; giao diện dùng `level_no`. Dữ liệu nguồn `source_payload` không đưa ra API tra cứu.
 
 ## Cài trên database mới
 
-Chạy `supabase/schema.sql`, tạo người quản trị trong Supabase Auth và thêm UUID vào admin_users. Sau đó dùng script đồng bộ chính thức gửi riêng. Nếu đã nâng cấp v3, tiếp tục theo hướng dẫn cập nhật, không tạo lại dự án.
+Chạy `supabase/schema.sql` để cài đầy đủ schema 3.2. Tạo quản trị viên trong Supabase Auth, thêm UUID vào `admin_users`, rồi nhập danh mục bằng SQL riêng. Website đã nâng cấp v3 chỉ cần SQL QR chung như hướng dẫn cập nhật.
 
-## Tài liệu chính thức
+## Tài liệu nền tảng
 
 - [Cloudflare Pages Git integration](https://developers.cloudflare.com/pages/configuration/git-integration/)
 - [Cloudflare Pages Functions](https://developers.cloudflare.com/pages/functions/get-started/)
+- [Supabase SQL Editor](https://supabase.com/docs/guides/database/overview)
 - [Vite environment variables](https://vite.dev/guide/env-and-mode.html)
-- [Supabase API keys](https://supabase.com/docs/guides/api/api-keys)
