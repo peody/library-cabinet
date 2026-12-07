@@ -1,102 +1,85 @@
-import { json, sb, adminUser, randomToken, sha256 } from "../_lib.js";
-const pick = (v) => encodeURIComponent(String(v));
-const num = (v, fallback=1) => Math.max(1, Number.parseInt(v,10) || fallback);
-async function listAll(env) {
-  const [cabinets, rawBooks, docTypes] = await Promise.all([
-    sb(env,"cabinets?select=id,code,name,room,shelf_count,created_at&order=code.asc"),
-    sb(env,"books?select=id,code,title,author,category,doc_type_id,status,cabinet_id,locations(id,shelf_no,level_no,position_no),cabinets(code)&order=title.asc"),
-    sb(env,"doc_types?select=id,name,description&order=name.asc")
-  ]);
-  const books = rawBooks.map(b=>({...b,cabinet_code:b.cabinets?.code||"",location:Array.isArray(b.locations)?b.locations[0]:b.locations}));
-  const tokens = await sb(env,"cabinet_tokens?select=cabinet_id,token_value,status&status=eq.active");
-  const active = Object.fromEntries((tokens||[]).map(t=>[t.cabinet_id,t.token_value||null]));
-  return { cabinets:cabinets.map(c=>({...c,qr_token:active[c.id]||null})), books, docTypes };
+import { json, sbAll, rpc, adminUser, randomToken, sha256, ApiError, requireUuid, requireObject, boundedText, integer, readBody, errorResponse } from "../_lib.js";
+const BOOK_FIELDS = "id,code,title,author,category,doc_type_id,status,cabinet_id,quantity,publication_year,source_group,source_key,source_row,created_at,updated_at,locations(cabinet_id,level_no),cabinets(code,name),doc_types(name)";
+const optionalUuid = (value, label) => value == null || value === "" ? null : requireUuid(value, label);
+export function flattenBook(book) {
+  const place = Array.isArray(book.locations) ? book.locations[0] : book.locations;
+  const cabinet = Array.isArray(book.cabinets) ? book.cabinets[0] : book.cabinets;
+  const docType = Array.isArray(book.doc_types) ? book.doc_types[0] : book.doc_types;
+  const validPlace = place && (!place.cabinet_id || place.cabinet_id === book.cabinet_id) ? place : null;
+  const { locations, cabinets, doc_types, ...details } = book;
+  return { ...details, category: docType?.name ?? book.category, cabinet_code: cabinet?.code || null, cabinet_name: cabinet?.name || null, level_no: validPlace?.level_no ?? null, location: validPlace ? { level_no: validPlace.level_no } : null };
 }
-async function ensureFreeLocation(env, b) {
-  const shelf=num(b.shelf_no), level=num(b.level_no), position=num(b.position_no);
-  const cabinets=await sb(env,`cabinets?select=shelf_count&id=eq.${pick(b.cabinet_id)}&limit=1`);
-  if(!cabinets.length) throw new Error("Không tìm thấy tủ đã chọn.");
-  if(shelf>Number(cabinets[0].shelf_count)) throw new Error(`Tủ này chỉ có ${cabinets[0].shelf_count} ngăn. Hãy chọn ngăn hợp lệ.`);
-  const matches=await sb(env,`locations?select=id,book_id&cabinet_id=eq.${pick(b.cabinet_id)}&shelf_no=eq.${shelf}&level_no=eq.${level}&position_no=eq.${position}`);
-  const conflict=(matches||[]).find(x=>x.book_id!==b.id);
-  if(conflict) throw new Error(`Vị trí đã có tài liệu khác (Ngăn ${shelf}, tầng ${level}, vị trí ${position}). Hãy chọn vị trí trống.`);
+async function allBooks(env) { return (await sbAll(env, `books?select=${BOOK_FIELDS}&order=code.asc,id.asc`)).map(flattenBook); }
+async function listAll(env) {
+  const [cabinets, books, docTypes, tokens] = await Promise.all([
+    sbAll(env, "cabinets?select=id,code,name,room,floor_count,created_at&order=code.asc,id.asc"), allBooks(env),
+    sbAll(env, "doc_types?select=id,name,description&order=name.asc,id.asc"),
+    sbAll(env, "cabinet_tokens?select=cabinet_id,token_value,created_at&status=eq.active&order=created_at.desc,id.desc"),
+  ]);
+  return { cabinets: cabinets.map(cabinet => {
+    const active = tokens.filter(token => token.cabinet_id === cabinet.id);
+    return { ...cabinet, qr_token: active.find(token => token.token_value)?.token_value || null, has_active_qr: active.length > 0 };
+  }), books, docTypes };
+}
+function bookInput(input, updating) {
+  const book = requireObject(input), cabinetId = optionalUuid(book.cabinet_id, "Tủ");
+  const level = cabinetId ? integer(book.level_no ?? book.location?.level_no, "Tầng", 1, 100) : null;
+  return {
+    id: updating ? requireUuid(book.id) : null, code: boundedText(book.code, "Mã tài liệu", 120, true),
+    title: boundedText(book.title, "Tên tài liệu", 2000, true), author: boundedText(book.author, "Tác giả", 1000),
+    doc_type_id: optionalUuid(book.doc_type_id, "Loại tài liệu"), status: boundedText(book.status || "Chưa cập nhật", "Tình trạng", 120, true),
+    cabinet_id: cabinetId, level_no: level, quantity: integer(book.quantity, "Số lượng", 1, 1000000, true),
+    publication_year: integer(book.publication_year, "Năm", 1, 9999, true), source_group: boundedText(book.source_group, "Nhóm tài liệu", 200),
+  };
+}
+function cabinetInput(input, updating) {
+  const cabinet = requireObject(input);
+  return { id: updating ? requireUuid(cabinet.id) : null, code: boundedText(cabinet.code, "Mã tủ", 80, true), name: boundedText(cabinet.name, "Tên tủ", 200, true), room: boundedText(cabinet.room, "Phòng/khu vực", 300), floor_count: integer(cabinet.floor_count ?? 4, "Số tầng", 1, 30) };
+}
+function recoverToken(value) {
+  const input = boundedText(value, "Link QR hiện tại", 4096, true);
+  if (/^[a-f0-9]{64}$/.test(input)) return input;
+  try { const url = new URL(input); if (!/^https?:$/.test(url.protocol)) throw new Error(); const token = url.pathname.match(/^\/c\/([a-f0-9]{64})\/?$/)?.[1]; if (token) return token; } catch { /* validate token before database access */ }
+  throw new ApiError("Dán đường dẫn QR có dạng https://ten-trang.pages.dev/c/… hoặc mã token 64 ký tự.");
 }
 export async function onRequestPost({ request, env }) {
   try {
-    const user = await adminUser(request,env);
-    if(!user) return json({error:"Bạn không có quyền quản trị."},403);
-    const body = await request.json();
-    switch(body.action) {
+    const user = await adminUser(request, env);
+    if (!user) return json({ error: "Phiên đăng nhập không hợp lệ hoặc tài khoản chưa có quyền quản trị.", code: "ADMIN_REQUIRED" }, 403);
+    const body = await readBody(request), origin = new URL(request.url).origin;
+    switch (body.action) {
       case "list": return json(await listAll(env));
-      case "create_cabinet": {
-        const c=body.cabinet||{};
-        if(!c.code||!c.name) return json({error:"Cần nhập mã và tên tủ."},400);
-        const created=await sb(env,"cabinets",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({code:c.code.trim(),name:c.name.trim(),room:c.room||null,shelf_count:num(c.shelf_count,1)})});
-        const cabinet=created[0], token=randomToken(), hash=await sha256(token);
-        await sb(env,"cabinet_tokens",{method:"POST",body:JSON.stringify({cabinet_id:cabinet.id,token_hash:hash,token_value:token,status:"active",created_by:user.id})});
-        return json({cabinet,token,url:`${new URL(request.url).origin}/c/${token}`});
-      }
-      case "update_cabinet": {
-        const c=body.cabinet||{};
-        if(!c.id||!c.code||!c.name) return json({error:"Cần có mã và tên tủ."},400);
-        const rows=await sb(env,`cabinets?id=eq.${pick(c.id)}`,{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({code:c.code.trim(),name:c.name.trim(),room:c.room||null,shelf_count:num(c.shelf_count,1)})});
-        return json({cabinet:rows[0]});
-      }
-      case "delete_cabinet": {
-        const books=await sb(env,`books?select=id&cabinet_id=eq.${pick(body.id)}&limit=1`);
-        if(books.length) return json({error:"Không thể xóa tủ đang chứa tài liệu. Hãy chuyển hoặc xóa tài liệu trước."},409);
-        await sb(env,`cabinets?id=eq.${pick(body.id)}`,{method:"DELETE"});
-        return json({ok:true});
-      }
-      case "rotate_qr": {
-        const id=body.cabinet_id;
-        await sb(env,`cabinet_tokens?cabinet_id=eq.${pick(id)}&status=eq.active`,{method:"PATCH",body:JSON.stringify({status:"revoked",revoked_at:new Date().toISOString()})});
-        const token=randomToken(),hash=await sha256(token);
-        await sb(env,"cabinet_tokens",{method:"POST",body:JSON.stringify({cabinet_id:id,token_hash:hash,token_value:token,status:"active",created_by:user.id})});
-        return json({token,url:`${new URL(request.url).origin}/c/${token}`});
-      }
-      case "create_doc_type": {
-        const name=(body.name||"").trim(); if(!name) return json({error:"Tên loại tài liệu không được để trống."},400);
-        const rows=await sb(env,"doc_types",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({name,description:body.description||null})});
-        return json({docType:rows[0]});
-      }
-      case "update_doc_type": {
-        const name=(body.name||"").trim(); if(!body.id||!name) return json({error:"Tên loại tài liệu không được để trống."},400);
-        const rows=await sb(env,`doc_types?id=eq.${pick(body.id)}`,{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({name,description:body.description||null})});
-        await sb(env,`books?doc_type_id=eq.${pick(body.id)}`,{method:"PATCH",body:JSON.stringify({category:name})});
-        return json({docType:rows[0]});
-      }
-      case "delete_doc_type": {
-        const used=await sb(env,`books?select=id&doc_type_id=eq.${pick(body.id)}&limit=1`);
-        if(used.length) return json({error:"Loại tài liệu đang được sử dụng. Hãy đổi loại cho các tài liệu trước khi xóa."},409);
-        await sb(env,`doc_types?id=eq.${pick(body.id)}`,{method:"DELETE"}); return json({ok:true});
-      }
       case "create_book":
-      case "update_book": {
-        const b=body.book||{};
-        if(!b.code||!b.title||!b.cabinet_id) return json({error:"Mã, tên tài liệu và tủ là bắt buộc."},400);
-        const payload={code:b.code.trim(),title:b.title.trim(),author:b.author||null,category:b.category||null,doc_type_id:b.doc_type_id||null,status:b.status||"Đang lưu trữ",cabinet_id:b.cabinet_id};
-        const loc={cabinet_id:b.cabinet_id,shelf_no:num(b.shelf_no),level_no:num(b.level_no),position_no:num(b.position_no)};
-        if(body.action==="create_book") await ensureFreeLocation(env,{...loc});
-        else await ensureFreeLocation(env,{...loc,id:b.id});
-        let book;
-        if(body.action==="create_book") {
-          const rows=await sb(env,"books",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(payload)}); book=rows[0];
-          await sb(env,"locations",{method:"POST",body:JSON.stringify({book_id:book.id,...loc})});
-        } else {
-          const rows=await sb(env,`books?id=eq.${pick(b.id)}`,{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify(payload)}); book=rows[0];
-          const existing=await sb(env,`locations?book_id=eq.${pick(b.id)}&select=id`);
-          if(existing.length) await sb(env,`locations?id=eq.${pick(existing[0].id)}`,{method:"PATCH",body:JSON.stringify(loc)});
-          else await sb(env,"locations",{method:"POST",body:JSON.stringify({book_id:b.id,...loc})});
-        }
-        return json({book});
+      case "update_book": return json({ book: await rpc(env, "book_save", { p_book: bookInput(body.book, body.action === "update_book") }) });
+      case "delete_book": return json(await rpc(env, "book_delete", { p_id: requireUuid(body.id ?? body.book?.id) }));
+      case "assign_books": {
+        if (!Array.isArray(body.ids) || !body.ids.length || body.ids.length > 1000) throw new ApiError("Chọn từ 1 đến 1.000 tài liệu để xếp vị trí.");
+        const ids = [...new Set(body.ids.map(id => requireUuid(id)))], cabinetId = optionalUuid(body.cabinet_id, "Tủ");
+        return json(await rpc(env, "books_assign", { p_ids: ids, p_cabinet_id: cabinetId, p_level_no: cabinetId ? integer(body.level_no, "Tầng", 1, 100) : null }));
       }
-      case "delete_book": { await sb(env,`books?id=eq.${pick(body.id)}`,{method:"DELETE"}); return json({ok:true}); }
-      case "export": {
-        const rows=await sb(env,"books?select=code,title,author,status,category,cabinets(code),locations(shelf_no,level_no,position_no)&order=code.asc");
-        return json({books:rows.map(b=>({code:b.code,title:b.title,author:b.author,status:b.status,category:b.category,cabinet_code:b.cabinets?.code,shelf_no:b.locations?.shelf_no,level_no:b.locations?.level_no,position_no:b.locations?.position_no}))});
+      case "create_cabinet": {
+        const token = randomToken();
+        const cabinet = await rpc(env, "cabinet_save", { p_cabinet: cabinetInput(body.cabinet, false), p_token: token, p_token_hash: await sha256(token), p_actor: user.id });
+        return json({ cabinet, token, url: `${origin}/c/${token}` });
       }
-      default: return json({error:"Thao tác không được hỗ trợ."},400);
+      case "update_cabinet": return json({ cabinet: await rpc(env, "cabinet_save", { p_cabinet: cabinetInput(body.cabinet, true) }) });
+      case "delete_cabinet": return json(await rpc(env, "cabinet_delete", { p_id: requireUuid(body.id ?? body.cabinet?.id) }));
+      case "rotate_qr": {
+        const id = requireUuid(body.cabinet_id, "Tủ"), token = randomToken();
+        await rpc(env, "cabinet_rotate_qr", { p_cabinet_id: id, p_token: token, p_token_hash: await sha256(token), p_actor: user.id });
+        return json({ token, url: `${origin}/c/${token}` });
+      }
+      case "restore_qr": {
+        const token = recoverToken(body.token_or_url);
+        await rpc(env, "cabinet_restore_qr", { p_cabinet_id: requireUuid(body.cabinet_id, "Tủ"), p_token: token, p_token_hash: await sha256(token) });
+        return json({ token, url: `${origin}/c/${token}` });
+      }
+      case "create_doc_type":
+      case "update_doc_type": return json({ docType: await rpc(env, "doc_type_save", { p_id: body.action === "update_doc_type" ? requireUuid(body.id) : null, p_name: boundedText(body.name, "Tên loại tài liệu", 200, true), p_description: boundedText(body.description, "Mô tả", 2000) }) });
+      case "delete_doc_type": return json(await rpc(env, "doc_type_delete", { p_id: requireUuid(body.id) }));
+      case "export": return json({ books: await allBooks(env) });
+      default: throw new ApiError("Thao tác không được hỗ trợ.");
     }
-  } catch(e) { return json({error:e.message||"Lỗi máy chủ."},500); }
+  } catch (error) { return errorResponse(error); }
 }
+export function onRequestGet() { return json({ error: "Phương thức không được hỗ trợ." }, 405); }

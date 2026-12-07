@@ -1,0 +1,19 @@
+{
+  "tests": [
+    "Public QR catalog renders only assigned mock books",
+    "Accent-insensitive Vietnamese search",
+    "Clickable floor filters correct books",
+    "Book detail highlights matching floor",
+    "Mobile catalog no horizontal overflow at 390px",
+    "Admin login and API loading using mocked Supabase Auth",
+    "Pending filter shows both unassigned records",
+    "Bulk assignment sends both records to the chosen cabinet and floor",
+    "Editing preserves unknown quantity as null instead of inventing a copy",
+    "Add form allows a further document on an occupied floor with category dropdown",
+    "Delete confirmation shows the correct floor and deletes the selected record",
+    "Current QR renders the correct cabinet URL and downloads as PNG",
+    "Mobile admin cabinet and edit dialog fit a 390px viewport",
+    "Catalog refresh reflects all newly placed records and excludes deleted record"
+  ],
+  "errors": []
+}

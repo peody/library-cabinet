@@ -1,0 +1,159 @@
+{
+  "engine": "PGlite / PostgreSQL",
+  "passed": 38,
+  "failed": 0,
+  "results": [
+    {
+      "name": "Fresh schema and repeat migration",
+      "status": "passed"
+    },
+    {
+      "name": "Import 121 rows / 138 known copies / 3 unknown quantities",
+      "status": "passed"
+    },
+    {
+      "name": "All source records remain unassigned",
+      "status": "passed"
+    },
+    {
+      "name": "24 exact category labels preserved",
+      "status": "passed"
+    },
+    {
+      "name": "Repeat import adds no rows and preserves source provenance",
+      "status": "passed"
+    },
+    {
+      "name": "Create cabinet and token atomically",
+      "status": "passed"
+    },
+    {
+      "name": "Creation with duplicate QR rolls back cabinet insert",
+      "status": "passed"
+    },
+    {
+      "name": "Multiple books can share one cabinet floor",
+      "status": "passed"
+    },
+    {
+      "name": "Public QR scoped to its cabinet and does not expose pending books",
+      "status": "passed"
+    },
+    {
+      "name": "Legacy orphan and mismatched-floor records stay admin-only",
+      "status": "passed"
+    },
+    {
+      "name": "Public token hash mismatch rejected",
+      "status": "passed"
+    },
+    {
+      "name": "Rerun import preserves edited title and placement",
+      "status": "passed"
+    },
+    {
+      "name": "Out-of-range assignment rejected with no partial move",
+      "status": "passed"
+    },
+    {
+      "name": "Missing member aborts entire bulk assignment",
+      "status": "passed"
+    },
+    {
+      "name": "Cannot shrink cabinet below occupied floor",
+      "status": "passed"
+    },
+    {
+      "name": "Cannot delete occupied cabinet",
+      "status": "passed"
+    },
+    {
+      "name": "Book save is atomic and accepts nullable quantity/year",
+      "status": "passed"
+    },
+    {
+      "name": "Duplicate book code blocked; no orphan location",
+      "status": "passed"
+    },
+    {
+      "name": "Invalid book floor does not overwrite old title",
+      "status": "passed"
+    },
+    {
+      "name": "Move book updates cabinet and location together",
+      "status": "passed"
+    },
+    {
+      "name": "Unassign book removes its location",
+      "status": "passed"
+    },
+    {
+      "name": "Document type create, rename and dropdown relation",
+      "status": "passed"
+    },
+    {
+      "name": "Cannot delete document type currently used",
+      "status": "passed"
+    },
+    {
+      "name": "Delete book cascades location and then type can be deleted",
+      "status": "passed"
+    },
+    {
+      "name": "Existing hash-only QR can be recovered without rotation",
+      "status": "passed"
+    },
+    {
+      "name": "QR recovery cannot use another cabinet token",
+      "status": "passed"
+    },
+    {
+      "name": "Mismatched QR/token hash rejected",
+      "status": "passed"
+    },
+    {
+      "name": "Failed rotation rolls back QR revocation",
+      "status": "passed"
+    },
+    {
+      "name": "Rotation revokes old QR and activates new QR",
+      "status": "passed"
+    },
+    {
+      "name": "Recovering revoked QR is rejected",
+      "status": "passed"
+    },
+    {
+      "name": "Anonymous/authenticated have no table or RPC access",
+      "status": "passed"
+    },
+    {
+      "name": "Service role can call catalog RPC",
+      "status": "passed"
+    },
+    {
+      "name": "Sample SQL runs twice without duplicate or syntax errors",
+      "status": "passed"
+    },
+    {
+      "name": "Repeated migration preserves current QR and placements",
+      "status": "passed"
+    },
+    {
+      "name": "Upgrade v1 preserves books, old position fields and QR",
+      "status": "passed"
+    },
+    {
+      "name": "Upgrade v1 supports same-floor duplicate and new import",
+      "status": "passed"
+    },
+    {
+      "name": "Upgrade v2 preserves books, old position fields and QR",
+      "status": "passed"
+    },
+    {
+      "name": "Upgrade v2 supports same-floor duplicate and new import",
+      "status": "passed"
+    }
+  ]
+}

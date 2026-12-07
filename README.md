@@ -1,101 +1,77 @@
-# Website tra cứu tủ sách (MVP 1.0)
+# Tủ sách — phiên bản 3
 
-Ứng dụng mẫu gồm:
-- Tra cứu công khai bằng QR token riêng cho từng tủ (không cần đăng nhập).
-- Tìm kiếm sách theo tên, mã, tác giả.
-- Xem vị trí tủ / ngăn / tầng / thứ tự và sơ đồ ngăn.
-- Khu vực `/admin` đăng nhập Supabase Auth, chỉ tài khoản được liệt kê trong `admin_users` được thao tác.
-- Quản lý tủ, tài liệu, tạo và thu hồi QR.
-- Không có chức năng lưu hoặc đọc file/nội dung sách.
+Website tra cứu bằng QR, quản trị bằng Supabase Auth. Vị trí sử dụng duy nhất **Tủ → Tầng**. Nhiều tài liệu được phép nằm cùng một tầng. Không lưu trang sách, bản scan hoặc nội dung tài liệu.
 
-> **Cảnh báo triển khai:** QR là bearer link. Ai có được đường dẫn/ảnh QR đều có thể xem danh mục của tủ đó. Không dùng với dữ liệu mật, bí mật nhà nước, dữ liệu nội bộ bị hạn chế hoặc dữ liệu có yêu cầu bảo vệ chuyên ngành trên hosting công cộng khi chưa được đơn vị có thẩm quyền phê duyệt. Bản mẫu dùng dữ liệu giả lập. Để thử nghiệm, chỉ nhập metadata không nhạy cảm.
+## Nâng cấp website v1/v2 đang chạy
 
-## 1. Tạo Supabase project
-1. Tạo project tại https://supabase.com.
-2. Mở SQL Editor, chạy toàn bộ `supabase/schema.sql`.
-3. Trong Authentication > Users, tạo một user quản trị bằng email/mật khẩu.
-4. Mở SQL Editor và thêm user đó vào allowlist (thay UUID):
-   ```sql
-   insert into public.admin_users(user_id)
-   values ('UUID_CUA_USER_VUA_TAO');
-   ```
-5. Trong Project Settings > API, lấy Project URL và `anon` key. Không đưa `service_role` key vào frontend.
+Đọc **docs/HUONG-DAN-CAP-NHAT.md**. Thứ tự: nâng cấp database → nhập danh sách → cập nhật mã nguồn → gán tủ/tầng. Có thể cập nhật trực tiếp từ v1; không cần cài v2 trước.
 
-## 2. Chạy thử trên máy
-1. Cài Node.js LTS (18+).
-2. Giải nén source, mở terminal tại thư mục dự án.
-3. Chạy `npm install`.
-4. Sao chép `.env.example` thành `.env` và điền:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-5. Chạy `npm run dev`, mở URL Vite hiện ra.
-6. Vào `/admin`, đăng nhập bằng user đã tạo và được thêm vào `admin_users`.
+- `supabase/migration-v3.sql`: cập nhật database hiện tại, giữ sách và QR.
+- `02-nhap-danh-muc-sach.sql` (gửi kèm, nằm ngoài thư mục website): nhập 121 bản ghi từ Excel; 138 bản đã ghi số lượng và 3 dòng chưa ghi số lượng.
+- `DOI-CHIEU-DU-LIEU.md` (gửi kèm, nằm ngoài thư mục website): nguồn dữ liệu, ô thiếu và cách bảo toàn các dòng lặp.
+- `docs/KET-QUA-KIEM-TRA.md`: các kiểm tra đã thực hiện trước khi bàn giao.
 
-Các function API cần chạy trong môi trường Cloudflare Pages. Khi chạy local thuần `vite dev`, API Pages Functions chưa chạy. Có thể deploy bản preview lên Cloudflare để kiểm tra end-to-end; hoặc dùng Wrangler Pages dev sau khi build.
+Mọi tài liệu trong lô Excel được nhập **Chờ xếp vị trí**. Không suy luận ba sheet thành ba tủ. Chạy lại script nhập không tạo bản trùng, không ghi đè thông tin hoặc vị trí bạn đã sửa sau lần nhập đầu.
 
-## 3. Đưa source lên GitHub
-1. Tạo repository mới, ví dụ `library-cabinet`.
-2. Đẩy toàn bộ source lên repository:
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial library cabinet MVP"
-   git branch -M main
-   git remote add origin https://github.com/YOUR_NAME/library-cabinet.git
-   git push -u origin main
-   ```
+## Chức năng
 
-## 4. Deploy miễn phí lên Cloudflare Pages
-1. Cloudflare Dashboard > Workers & Pages > Create > Pages > Connect to Git.
-2. Chọn repository vừa tạo.
-3. Build command: `npm run build`
-4. Build output directory: `dist`
-5. Framework preset: Vite (hoặc None).
-6. Deploy.
-7. Vào Settings > Variables and Secrets, thêm **Production** variables/secrets:
-   - `SUPABASE_URL` = Project URL
-   - `SUPABASE_SERVICE_ROLE_KEY` = service_role key (đặt dạng Secret).
-8. Redeploy để function nhận secrets.
-9. URL website sẽ có dạng `https://TEN-PROJECT.pages.dev`.
+- Tra cứu không cần đăng nhập qua QR riêng của từng tủ.
+- Sơ đồ tủ gỗ tương tác; bấm tầng để lọc, chọn tài liệu để đánh dấu tầng.
+- Tìm tiếng Việt có/không dấu; lọc tầng, loại tài liệu và nhóm nguồn.
+- Quản trị sách, tủ và loại tài liệu; chọn loại bằng dropdown.
+- Xếp tủ/tầng riêng lẻ hoặc cho nhiều sách được đánh dấu.
+- Xem, tải và in QR hiện tại; cấp lại QR khi được xác nhận.
+- Phục hồi hiển thị QR v1 bằng đường dẫn còn hợp lệ, không bắt buộc reset.
+- Không có endpoint công khai liệt kê toàn bộ tủ hoặc tài liệu chưa xếp.
 
-`SUPABASE_SERVICE_ROLE_KEY` chỉ dùng trong Pages Functions, tuyệt đối không đặt trong `VITE_*`, không commit vào GitHub và không gửi cho người dùng.
+## Chạy trên máy và build
 
-## 5. Kiểm tra
-1. Mở `/admin`, đăng nhập.
-2. Tạo tủ A01. Hệ thống trả QR và link.
-3. Mở QR/link trên điện thoại ở chế độ không đăng nhập.
-4. Thêm sách và gán vị trí.
-5. Quét lại QR, thử tìm kiếm.
-6. Thu hồi QR cũ và tạo mã mới để kiểm tra mã cũ không còn hoạt động.
+Yêu cầu Node.js 22 trở lên. Dùng package-lock.json để cài cùng các phiên bản đã build.
 
-## 6. Dữ liệu mẫu
-Chạy `supabase/sample-data.sql` sau khi chạy schema. Dữ liệu mẫu tạo một tủ và một số sách. Mã QR mẫu được sinh trong trang admin, không có token cố định trong SQL.
+```bash
+npm ci
+npm run dev
+```
 
-## 7. Ghi chú kỹ thuật và vận hành
-- Supabase RLS bật trên các bảng. Frontend chỉ dùng anon key để đăng nhập; mọi truy vấn dữ liệu đi qua Pages Functions.
-- Pages Functions dùng service role ở server-side, tự xác thực JWT và kiểm tra `admin_users` trước thao tác quản trị.
-- QR token có entropy 256-bit; database lưu hash để xác thực QR và token hiện tại để admin có thể hiển thị lại QR. Token chỉ được đọc qua Pages Function đã xác thực admin.
-- Không có API công khai liệt kê toàn bộ tủ hoặc toàn bộ danh mục.
-- Nên bật MFA cho tài khoản quản trị nếu phù hợp, dùng mật khẩu riêng mạnh, thu hồi QR khi nghi bị lộ và định kỳ xuất bản sao lưu.
-- Free tier có giới hạn và điều khoản thay đổi. Supabase Free có thể tạm dừng project ít hoạt động; không có SLA/backup tự động tương đương gói trả phí. Kiểm tra trang pricing chính thức trước khi vận hành lâu dài.
-- Với dữ liệu cần bảo mật thực sự, triển khai trong môi trường được phê duyệt thay vì dịch vụ cloud miễn phí công cộng.
+Vite chỉ chạy giao diện. Để thử đầy đủ API local, build trước rồi chạy `npx wrangler pages dev dist` từ thư mục gốc; đặt các biến server trong `.dev.vars` riêng trên máy. Trên Cloudflare Pages đang dùng: build `npm run build`, output `dist`; thư mục `functions/` nằm ở gốc repository.
 
+## Biến môi trường
 
-## Nâng cấp từ MVP v1 lên v2
+Giữ nguyên bốn tên biến đang hoạt động:
 
-Bản v2 bổ sung: sửa/xóa tủ (không cho xóa tủ còn tài liệu), xem QR hiện tại cạnh nút cấp lại QR, quản lý danh mục loại tài liệu, chọn loại bằng dropdown, cảnh báo và chặn trùng vị trí, sơ đồ ngăn/tầng/vị trí ở trang quét QR và trang quản trị.
+| Biến | Mục đích |
+| --- | --- |
+| VITE_SUPABASE_URL | URL Supabase, đọc lúc build giao diện |
+| VITE_SUPABASE_ANON_KEY | Publishable key hoặc legacy anon key |
+| SUPABASE_URL | URL Supabase cho Pages Functions |
+| SUPABASE_SERVICE_ROLE_KEY | Secret key hoặc legacy service_role, chỉ dùng ở server |
 
-**Nếu website v1 đã chạy và bạn đã có dữ liệu:**
-1. Mở Supabase → SQL Editor.
-2. Chạy toàn bộ `supabase/migration-v2.sql` đúng một lần. Nếu migration báo có vị trí trùng, xem các nhóm trùng bằng truy vấn:
-   ```sql
-   select cabinet_id,shelf_no,level_no,position_no,count(*)
-   from public.locations group by cabinet_id,shelf_no,level_no,position_no having count(*)>1;
-   ```
-   Chỉnh vị trí các tài liệu trùng trong hệ thống trước, sau đó chạy lại migration.
-3. QR cũ chỉ lưu mã băm nên không thể khôi phục nguyên mã QR. Sau khi cập nhật website, bấm **Cấp lại QR** một lần cho từng tủ cũ; mã mới sẽ được lưu để từ đó có thể bấm **Xem QR hiện tại**. QR cũ bị vô hiệu hóa.
-4. Cập nhật source code trên GitHub, để Cloudflare Pages tự build/deploy. Build command `npm run build`, output directory `dist`, deploy command để trống. Thư mục `functions/` ở root cần được giữ nguyên để Pages Functions hoạt động.
+URL có dạng `https://<project-ref>.supabase.co`, không phải dashboard. Không commit `.env`, `.dev.vars`, mật khẩu hoặc khóa server. VITE_* được nhúng vào bundle nên chỉ chứa URL và khóa công khai.
 
-**Nếu cài mới:** chạy `supabase/schema.sql`, sau đó `supabase/sample-data.sql`; không cần chạy migration-v2.sql.
+## Quy tắc dữ liệu và vị trí
 
-Lưu ý: `cabinet_tokens.token_value` chứa token QR hiện tại để admin có thể hiển thị lại QR. Cột này chỉ được truy cập từ Pages Functions bằng service-role key; không cấp quyền cho anon/authenticated. Không đưa service-role key lên frontend hoặc GitHub.
+- Một dòng danh mục có thể đại diện nhiều bản cùng thông tin qua trường **Số lượng**. Ô trống không bị đổi thành 1 khi nhập Excel.
+- Một dòng có một tủ/tầng. Nếu các bản của cùng tài liệu ở nhiều tầng, tách thành các mã tài liệu khác nhau và chia số lượng cho đúng.
+- Sơ đồ quy ước tầng 1 trên cùng, tăng dần xuống dưới. Hình gáy sách là minh họa, không phải ô vị trí hay sức chứa vật lý.
+- Mã tài liệu duy nhất; tên có thể lặp. Tên sheet được giữ làm nhóm nguồn.
+- Các cột ngăn/thứ tự cũ có thể còn trong database để giữ lịch sử; API/giao diện v3 không sử dụng chúng.
+- `source_payload` giữ dữ liệu nguồn và xuất xứ của từng dòng; không trả qua API tra cứu công khai.
+
+## QR đã in
+
+Nâng cấp không tự reset QR. Bản v1 chỉ giữ hash nên không thể suy ngược link từ hash. Hãy quét QR đang dán, lấy URL và dùng chức năng khôi phục QR trong admin. Server đối chiếu token với QR còn hoạt động của đúng tủ trước khi lưu để xem lại. Nếu mất link, có thể chủ động cấp lại và in mã mới.
+
+## Cài mới
+
+Chỉ khi dùng database mới: chạy `supabase/schema.sql`, tạo admin trong Supabase Auth và thêm UUID vào `admin_users`. Nếu đang nâng cấp, chỉ dùng migration v3 theo hướng dẫn. Không chạy dữ liệu mẫu vào dự án đang nhập danh mục thật.
+
+## Tài nguyên công khai
+
+File SQL chứa danh sách sách thật và báo cáo đối chiếu được gửi riêng ngoài thư mục `website/`. Chỉ chép nội dung `website/` vào GitHub; mở file nhập danh mục bằng trình soạn thảo rồi chạy trong Supabase SQL Editor. Ảnh tủ gốc và danh sách sách không được nhúng vào bundle. Mã QR là đường dẫn cho phép xem danh mục của tủ tương ứng, không phải tài khoản người xem.
+
+## Tài liệu chính thức
+
+- [Cloudflare Pages Git integration](https://developers.cloudflare.com/pages/configuration/git-integration/)
+- [Cloudflare Pages Functions](https://developers.cloudflare.com/pages/functions/get-started/)
+- [Vite environment variables](https://vite.dev/guide/env-and-mode.html)
+- [Supabase API keys](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)

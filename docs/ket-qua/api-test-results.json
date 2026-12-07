@@ -1,0 +1,71 @@
+{
+  "engine": "Node API handler tests with mock Supabase responses",
+  "passed": 16,
+  "failed": 0,
+  "results": [
+    {
+      "name": "No bearer session cannot access admin; no database fetch",
+      "status": "passed"
+    },
+    {
+      "name": "Signed-in non-admin cannot mutate data",
+      "status": "passed"
+    },
+    {
+      "name": "New Supabase secret is apikey only, never Bearer",
+      "status": "passed"
+    },
+    {
+      "name": "Legacy service_role JWT keeps Authorization compatibility",
+      "status": "passed"
+    },
+    {
+      "name": "Invalid identifiers blocked before REST mutation",
+      "status": "passed"
+    },
+    {
+      "name": "Malformed JSON gives controlled 400",
+      "status": "passed"
+    },
+    {
+      "name": "Empty title is rejected; no SQL write",
+      "status": "passed"
+    },
+    {
+      "name": "Over-30 floor cabinet rejected consistently with UI",
+      "status": "passed"
+    },
+    {
+      "name": "Book save forwards only permitted fields and null placement",
+      "status": "passed"
+    },
+    {
+      "name": "Raw database errors are not exposed",
+      "status": "passed"
+    },
+    {
+      "name": "RPC business conflict has understandable text and 409",
+      "status": "passed"
+    },
+    {
+      "name": "Admin book list loads more than default Supabase 1000 rows",
+      "status": "passed"
+    },
+    {
+      "name": "Malformed QR is rejected without Supabase access",
+      "status": "passed"
+    },
+    {
+      "name": "Unknown QR is 404 and never cacheable",
+      "status": "passed"
+    },
+    {
+      "name": "Legacy QR recovery verifies hash through RPC",
+      "status": "passed"
+    },
+    {
+      "name": "Bulk placement deduplicates ids and supports unassignment",
+      "status": "passed"
+    }
+  ]
+}

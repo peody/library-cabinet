@@ -1,30 +1,17 @@
--- Chạy sau schema.sql. Dữ liệu hoàn toàn giả lập, không chứa tài liệu thật.
-insert into public.doc_types(name) values ('Sổ tay'),('Tham khảo'),('Danh mục'),('Hướng dẫn') on conflict (name) do nothing;
-
--- Chạy sau schema.sql. Dữ liệu hoàn toàn giả lập, không chứa tài liệu thật.
-with c as (
-  insert into public.cabinets(code,name,room,shelf_count)
-  values ('DEMO-A01','Tủ mẫu A01','Phòng mô phỏng',4)
-  on conflict (code) do update set name=excluded.name
-  returning id
-), b as (
-  insert into public.books(code,title,author,category,status,cabinet_id)
-  select x.code,x.title,x.author,x.category,'Đang lưu trữ',c.id
-  from c cross join (values
-    ('DEMO-001','Sổ tay hướng dẫn mẫu','Nhóm biên soạn','Sổ tay'),
-    ('DEMO-002','Tài liệu tham khảo giả lập','Nguyễn Văn A','Tham khảo'),
-    ('DEMO-003','Danh mục quy trình mẫu','Phòng nghiệp vụ','Danh mục'),
-    ('DEMO-004','Hướng dẫn kỹ thuật mô phỏng','Nhóm kỹ thuật','Hướng dẫn')
-  ) as x(code,title,author,category)
-  on conflict (code) do nothing
-  returning id,code
-)
-update public.books b set doc_type_id=d.id from public.doc_types d where b.category=d.name and b.code like 'DEMO-%';
-
-insert into public.locations(book_id,cabinet_id,shelf_no,level_no,position_no)
-select b.id,c.id,
-  case b.code when 'DEMO-001' then 1 when 'DEMO-002' then 1 when 'DEMO-003' then 2 else 2 end,
-  case b.code when 'DEMO-001' then 1 when 'DEMO-002' then 1 when 'DEMO-003' then 2 else 2 end,
-  case b.code when 'DEMO-001' then 1 when 'DEMO-002' then 2 when 'DEMO-003' then 1 else 2 end
-from b cross join c
-on conflict (book_id) do nothing;
+-- TÙY CHỌN: dữ liệu minh họa, không cần chạy khi nhập danh sách Excel thật.
+-- Chạy sau schema.sql hoặc migration-v3.sql; chạy lại không tạo bản trùng.
+BEGIN;
+INSERT INTO public.doc_types(name) VALUES('Sổ tay mẫu'), ('Sách mẫu') ON CONFLICT (name) DO NOTHING;
+INSERT INTO public.cabinets(code, name, room, floor_count)
+VALUES('DEMO-A01', 'Tủ minh họa A01', 'Khu vực mô phỏng', 4) ON CONFLICT (code) DO NOTHING;
+INSERT INTO public.books(code, title, author, category, doc_type_id, status, cabinet_id, quantity, publication_year, source_group)
+SELECT v.code, v.title, 'Tác giả minh họa', d.name, d.id, 'Đang lưu trữ', c.id, 1, 2026, 'Dữ liệu mẫu'
+FROM (VALUES('DEMO-001', 'Sổ tay minh họa A'), ('DEMO-002', 'Sổ tay minh họa B'), ('DEMO-003', 'Sổ tay minh họa C')) v(code, title)
+CROSS JOIN public.cabinets c CROSS JOIN public.doc_types d
+WHERE c.code = 'DEMO-A01' AND d.name = 'Sổ tay mẫu' ON CONFLICT (code) DO NOTHING;
+INSERT INTO public.locations(book_id, cabinet_id, shelf_no, level_no, position_no)
+SELECT b.id, b.cabinet_id, 1, CASE WHEN b.code = 'DEMO-003' THEN 2 ELSE 1 END, 1
+FROM public.books b JOIN public.cabinets c ON c.id = b.cabinet_id
+WHERE b.code IN ('DEMO-001','DEMO-002','DEMO-003') AND c.code = 'DEMO-A01'
+ON CONFLICT (book_id) DO NOTHING;
+COMMIT;
